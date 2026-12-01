@@ -29,6 +29,8 @@ env:
 
 jobs:
   build-and-push:
+    # Docker Hub secrets only exist upstream; forks build via their own workflow
+    if: github.repository == 'hhftechnology/middleware-manager'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
