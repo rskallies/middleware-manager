@@ -247,6 +247,15 @@ func (cm *ConfigManager) GetDataSources() map[string]models.DataSourceConfig {
 	return sources
 }
 
+// GetDataSource returns a single data source configuration by name
+func (cm *ConfigManager) GetDataSource(name string) (models.DataSourceConfig, bool) {
+	cm.mu.RLock()
+	defer cm.mu.RUnlock()
+
+	ds, ok := cm.config.DataSources[name]
+	return ds, ok
+}
+
 // UpdateDataSource updates a data source configuration
 func (cm *ConfigManager) UpdateDataSource(name string, config models.DataSourceConfig) error {
 	cm.mu.Lock()
@@ -254,6 +263,11 @@ func (cm *ConfigManager) UpdateDataSource(name string, config models.DataSourceC
 
 	// Create a copy to avoid reference issues
 	newConfig := config
+
+	// Keep stored secrets when the client sends back the masked placeholder
+	if existing, ok := cm.config.DataSources[name]; ok {
+		newConfig.PreserveSecrets(existing)
+	}
 
 	// Ensure URL doesn't end with a slash
 	if newConfig.URL != "" && strings.HasSuffix(newConfig.URL, "/") {
@@ -300,10 +314,7 @@ func (cm *ConfigManager) testDataSourceConnection(ctx context.Context, config mo
 		return fmt.Errorf("failed to create request: %w", err)
 	}
 
-	// Add basic auth if configured
-	if config.BasicAuth.Username != "" {
-		req.SetBasicAuth(config.BasicAuth.Username, config.BasicAuth.Password)
-	}
+	config.ApplyAuth(req)
 
 	resp, err := client.Do(req)
 	if err != nil {

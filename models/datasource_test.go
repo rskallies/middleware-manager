@@ -1,6 +1,8 @@
 package models
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -77,4 +79,74 @@ func TestJoinTLSDomains(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestApplyAuth(t *testing.T) {
+	newReq := func() *http.Request { return httptest.NewRequest(http.MethodGet, "http://x/traefik-config", nil) }
+
+	t.Run("bearer token takes precedence over basic auth", func(t *testing.T) {
+		dc := DataSourceConfig{BearerToken: "tok"}
+		dc.BasicAuth.Username = "admin"
+		dc.BasicAuth.Password = "secret"
+		req := newReq()
+		dc.ApplyAuth(req)
+		if got := req.Header.Get("Authorization"); got != "Bearer tok" {
+			t.Errorf("Authorization = %q, want %q", got, "Bearer tok")
+		}
+	})
+
+	t.Run("basic auth when no bearer token", func(t *testing.T) {
+		dc := DataSourceConfig{}
+		dc.BasicAuth.Username = "admin"
+		dc.BasicAuth.Password = "secret"
+		req := newReq()
+		dc.ApplyAuth(req)
+		if u, p, ok := req.BasicAuth(); !ok || u != "admin" || p != "secret" {
+			t.Errorf("BasicAuth() = %q, %q, %v", u, p, ok)
+		}
+	})
+
+	t.Run("no credentials", func(t *testing.T) {
+		req := newReq()
+		DataSourceConfig{}.ApplyAuth(req)
+		if got := req.Header.Get("Authorization"); got != "" {
+			t.Errorf("Authorization = %q, want empty", got)
+		}
+	})
+}
+
+func TestFormatBasicAuthMasksBearerToken(t *testing.T) {
+	dc := DataSourceConfig{BearerToken: "tok"}
+	dc.FormatBasicAuth()
+	if dc.BearerToken != MaskedSecret {
+		t.Errorf("BearerToken = %q, want masked", dc.BearerToken)
+	}
+}
+
+func TestPreserveSecrets(t *testing.T) {
+	existing := DataSourceConfig{BearerToken: "tok"}
+	existing.BasicAuth.Password = "secret"
+
+	t.Run("masked or missing values keep stored secrets", func(t *testing.T) {
+		dc := DataSourceConfig{}
+		dc.BasicAuth.Password = MaskedSecret
+		dc.PreserveSecrets(existing)
+		if dc.BasicAuth.Password != "secret" || dc.BearerToken != "tok" {
+			t.Errorf("got password %q token %q", dc.BasicAuth.Password, dc.BearerToken)
+		}
+		dc = DataSourceConfig{BearerToken: MaskedSecret}
+		dc.PreserveSecrets(existing)
+		if dc.BearerToken != "tok" {
+			t.Errorf("masked token not restored, got %q", dc.BearerToken)
+		}
+	})
+
+	t.Run("new values replace stored secrets", func(t *testing.T) {
+		dc := DataSourceConfig{BearerToken: "new"}
+		dc.BasicAuth.Password = "newpass"
+		dc.PreserveSecrets(existing)
+		if dc.BasicAuth.Password != "newpass" || dc.BearerToken != "new" {
+			t.Errorf("got password %q token %q", dc.BasicAuth.Password, dc.BearerToken)
+		}
+	})
 }

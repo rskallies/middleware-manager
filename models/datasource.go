@@ -1,8 +1,12 @@
 package models
 
 import (
+    "net/http"
     "strings"
 )
+
+// MaskedSecret is the placeholder returned by the API instead of stored secrets.
+const MaskedSecret = "••••••••"
 
 
 
@@ -23,6 +27,32 @@ type DataSourceConfig struct {
         Username string `json:"username"`
         Password string `json:"password"`
     } `json:"basic_auth,omitempty"`
+    // BearerToken is sent as "Authorization: Bearer <token>" and takes
+    // precedence over BasicAuth. Pangolin requires it on GET /traefik-config
+    // when traefik.config_token is set.
+    BearerToken string `json:"bearer_token,omitempty"`
+}
+
+// ApplyAuth adds the configured credentials to an outgoing request.
+func (dc DataSourceConfig) ApplyAuth(req *http.Request) {
+    if dc.BearerToken != "" {
+        req.Header.Set("Authorization", "Bearer "+dc.BearerToken)
+        return
+    }
+    if dc.BasicAuth.Username != "" {
+        req.SetBasicAuth(dc.BasicAuth.Username, dc.BasicAuth.Password)
+    }
+}
+
+// PreserveSecrets keeps the stored secrets when an update carries the masked
+// placeholder (or, for the bearer token, no value: the UI does not edit it).
+func (dc *DataSourceConfig) PreserveSecrets(existing DataSourceConfig) {
+    if dc.BasicAuth.Password == MaskedSecret {
+        dc.BasicAuth.Password = existing.BasicAuth.Password
+    }
+    if dc.BearerToken == "" || dc.BearerToken == MaskedSecret {
+        dc.BearerToken = existing.BearerToken
+    }
 }
 
 // SystemConfig represents the overall system configuration
@@ -70,11 +100,13 @@ type ResourceCollection struct {
     Resources []Resource `json:"resources"`
 }
 
-// FormatBasicAuth formats the basic auth field to mask the password
+// FormatBasicAuth masks the stored secrets (password and bearer token) for display
 func (dc *DataSourceConfig) FormatBasicAuth() {
-    // If the password is not empty, mask it for display
     if dc.BasicAuth.Password != "" {
-        dc.BasicAuth.Password = "••••••••" // Mask the password
+        dc.BasicAuth.Password = MaskedSecret
+    }
+    if dc.BearerToken != "" {
+        dc.BearerToken = MaskedSecret
     }
 }
 

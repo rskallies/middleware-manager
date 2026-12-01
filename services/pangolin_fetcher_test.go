@@ -377,3 +377,27 @@ func TestPangolinFetcher_RateLimiting(t *testing.T) {
 		t.Errorf("requestCount = %d, want 1 (rate limiting should use cache)", requestCount)
 	}
 }
+
+// TestPangolinFetcher_FetchResources_BearerToken tests the bearer token is sent
+func TestPangolinFetcher_FetchResources_BearerToken(t *testing.T) {
+	receivedAuth := ""
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		receivedAuth = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"http":{"routers":{},"services":{},"middlewares":{}}}`))
+	}))
+	defer server.Close()
+
+	fetcher := NewPangolinFetcher(models.DataSourceConfig{
+		Type:        models.PangolinAPI,
+		URL:         server.URL,
+		BearerToken: "s3cret",
+	})
+
+	if _, err := fetcher.FetchResources(context.Background()); err != nil {
+		t.Fatalf("FetchResources() error = %v", err)
+	}
+	if receivedAuth != "Bearer s3cret" {
+		t.Errorf("Authorization = %q, want %q", receivedAuth, "Bearer s3cret")
+	}
+}

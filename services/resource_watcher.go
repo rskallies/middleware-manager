@@ -416,10 +416,7 @@ func (rw *ResourceWatcher) fetchTraefikConfig(ctx context.Context) (*models.Pang
         return nil, fmt.Errorf("failed to create request: %w", err)
     }
     
-    // Add basic auth if configured
-    if dsConfig.BasicAuth.Username != "" {
-        req.SetBasicAuth(dsConfig.BasicAuth.Username, dsConfig.BasicAuth.Password)
-    }
+    dsConfig.ApplyAuth(req)
     
     // Make the request
     resp, err := rw.httpClient.Do(req)

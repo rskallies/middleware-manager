@@ -231,7 +231,18 @@ func (cp *ConfigProxy) fetchPangolinConfig() (*ProxiedTraefikConfig, error) {
 		log.Printf("Fetching Pangolin config from: %s", url)
 	}
 
-	resp, err := cp.httpClient.Get(url)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+	// Send the pangolin data source credentials (e.g. Pangolin's traefik.config_token)
+	if cp.configManager != nil {
+		if ds, ok := cp.configManager.GetDataSource("pangolin"); ok {
+			ds.ApplyAuth(req)
+		}
+	}
+
+	resp, err := cp.httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("HTTP request failed: %w", err)
 	}
@@ -239,6 +250,9 @@ func (cp *ConfigProxy) fetchPangolinConfig() (*ProxiedTraefikConfig, error) {
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1*1024*1024)) // 1MB limit for error body
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+			return nil, fmt.Errorf("Pangolin returned status %d (check bearer_token of the pangolin data source against traefik.config_token): %s", resp.StatusCode, string(body))
+		}
 		return nil, fmt.Errorf("Pangolin returned status %d: %s", resp.StatusCode, string(body))
 	}
 

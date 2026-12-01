@@ -52,10 +52,7 @@ func (f *PangolinServiceFetcher) FetchServices(ctx context.Context) (*models.Ser
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 
-	// Add basic auth if configured
-	if f.config.BasicAuth.Username != "" {
-		req.SetBasicAuth(f.config.BasicAuth.Username, f.config.BasicAuth.Password)
-	}
+	f.config.ApplyAuth(req)
 
 	// Execute request
 	resp, err := f.httpClient.Do(req)
@@ -295,10 +292,7 @@ func (f *TraefikServiceFetcher) fetchHTTPServices(ctx context.Context, baseURL s
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 
-	// Add basic auth if configured
-	if f.config.BasicAuth.Username != "" {
-		req.SetBasicAuth(f.config.BasicAuth.Username, f.config.BasicAuth.Password)
-	}
+	f.config.ApplyAuth(req)
 
 	// Execute request
 	resp, err := f.httpClient.Do(req)
@@ -374,10 +368,7 @@ func (f *TraefikServiceFetcher) fetchTCPServices(ctx context.Context, baseURL st
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 
-	// Add basic auth if configured
-	if f.config.BasicAuth.Username != "" {
-		req.SetBasicAuth(f.config.BasicAuth.Username, f.config.BasicAuth.Password)
-	}
+	f.config.ApplyAuth(req)
 
 	// Execute request
 	resp, err := f.httpClient.Do(req)
@@ -508,10 +499,7 @@ func (f *TraefikServiceFetcher) fetchUDPServices(ctx context.Context, baseURL st
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 
-	// Add basic auth if configured
-	if f.config.BasicAuth.Username != "" {
-		req.SetBasicAuth(f.config.BasicAuth.Username, f.config.BasicAuth.Password)
-	}
+	f.config.ApplyAuth(req)
 
 	// Execute request
 	resp, err := f.httpClient.Do(req)

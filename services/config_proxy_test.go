@@ -158,3 +158,41 @@ func TestConfigGeneratorWritesConfigFile(t *testing.T) {
 		t.Fatalf("second generateConfig failed: %v", err)
 	}
 }
+
+func TestConfigProxySendsPangolinBearerToken(t *testing.T) {
+	db := newTestDB(t)
+	cm := newTestConfigManager(t)
+
+	const token = "s3cret"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"http":{"routers":{},"services":{},"middlewares":{}}}`))
+	}))
+	defer server.Close()
+
+	cp := NewConfigProxy(db, cm, server.URL)
+	cp.httpClient = server.Client()
+
+	if _, err := cp.GetMergedConfig(); err == nil {
+		t.Fatal("expected 401 without a configured token")
+	}
+
+	ds, ok := cm.GetDataSource("pangolin")
+	if !ok {
+		t.Fatal("pangolin data source missing")
+	}
+	ds.URL = server.URL
+	ds.BearerToken = token
+	if err := cm.UpdateDataSource("pangolin", ds); err != nil {
+		t.Fatalf("UpdateDataSource: %v", err)
+	}
+	cp.InvalidateCache()
+
+	if _, err := cp.GetMergedConfig(); err != nil {
+		t.Fatalf("fetch with token failed: %v", err)
+	}
+}

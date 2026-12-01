@@ -41,3 +41,29 @@ func TestConfigManagerSetActiveDataSource(t *testing.T) {
 		t.Fatalf("expected error for unknown data source")
 	}
 }
+
+func TestConfigManagerUpdateDataSourcePreservesSecrets(t *testing.T) {
+	cm := newTestConfigManager(t)
+
+	ds, _ := cm.GetDataSource("pangolin")
+	ds.URL = "http://127.0.0.1:1" // unreachable; the connection test only logs
+	ds.BearerToken = "tok"
+	ds.BasicAuth.Username = "admin"
+	ds.BasicAuth.Password = "secret"
+	if err := cm.UpdateDataSource("pangolin", ds); err != nil {
+		t.Fatalf("UpdateDataSource: %v", err)
+	}
+
+	// Simulate the UI saving the form: masked password, no token field
+	update := ds
+	update.BearerToken = ""
+	update.BasicAuth.Password = models.MaskedSecret
+	if err := cm.UpdateDataSource("pangolin", update); err != nil {
+		t.Fatalf("UpdateDataSource: %v", err)
+	}
+
+	got, _ := cm.GetDataSource("pangolin")
+	if got.BearerToken != "tok" || got.BasicAuth.Password != "secret" {
+		t.Errorf("secrets not preserved: token %q password %q", got.BearerToken, got.BasicAuth.Password)
+	}
+}

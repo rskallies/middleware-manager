@@ -49,6 +49,8 @@ func (h *DataSourceHandler) GetActiveDataSource(c *gin.Context) {
         return
     }
     
+    sourceConfig.FormatBasicAuth()
+
     c.JSON(http.StatusOK, gin.H{
         "name":   h.ConfigManager.GetActiveSourceName(),
         "config": sourceConfig,
@@ -99,6 +101,9 @@ func (h *DataSourceHandler) UpdateDataSource(c *gin.Context) {
         ResponseWithError(c, http.StatusInternalServerError, err.Error())
         return
     }
+
+    // Never echo secrets back to the client
+    config.FormatBasicAuth()
     
     c.JSON(http.StatusOK, gin.H{
         "message": "Data source updated successfully",
@@ -130,6 +135,9 @@ func (h *DataSourceHandler) TestDataSourceConnection(c *gin.Context) {
             ResponseWithError(c, http.StatusBadRequest, fmt.Sprintf("Invalid request: %v", err))
             return
         }
+    } else if existing, ok := h.ConfigManager.GetDataSource(name); ok {
+        // The UI sends masked or no secrets; test with the stored ones
+        config.PreserveSecrets(existing)
     }
     
     // Create a context with timeout
@@ -174,10 +182,7 @@ func testDataSourceConnection(ctx context.Context, config models.DataSourceConfi
         return fmt.Errorf("failed to create request: %w", err)
     }
     
-    // Add basic auth if configured
-    if config.BasicAuth.Username != "" {
-        req.SetBasicAuth(config.BasicAuth.Username, config.BasicAuth.Password)
-    }
+    config.ApplyAuth(req)
     
     resp, err := client.Do(req)
     if err != nil {
