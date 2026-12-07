@@ -745,7 +745,7 @@ export function SecurityHub() {
                     </div>
                     <div>
                       <span className="text-muted-foreground">Curve Preferences:</span>
-                      <span className="font-mono ml-2">X25519, CurveP384, CurveP521</span>
+                      <span className="font-mono ml-2">X25519MLKEM768, X25519, CurveP384, CurveP521</span>
                     </div>
                   </div>
                 </div>

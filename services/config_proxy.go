@@ -941,6 +941,7 @@ func (cp *ConfigProxy) applyTLSOptions(config *ProxiedTraefikConfig, mtlsCfg *mt
 			"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
 		},
 		"curvePreferences": []string{
+			"X25519MLKEM768",
 			"X25519",
 			"CurveP384",
 			"CurveP521",

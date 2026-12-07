@@ -64,7 +64,10 @@ func TestTLSHardeningOptions(t *testing.T) {
 	if !ok {
 		t.Fatal("curvePreferences should be []string")
 	}
-	if len(curves) != 3 {
-		t.Errorf("len(curvePreferences) = %d, want 3", len(curves))
+	if len(curves) != 4 {
+		t.Errorf("len(curvePreferences) = %d, want 4", len(curves))
+	}
+	if curves[0] != "X25519MLKEM768" {
+		t.Errorf("curvePreferences[0] = %q, want X25519MLKEM768", curves[0])
 	}
 }
