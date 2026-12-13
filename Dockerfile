@@ -1,5 +1,5 @@
 # Build UI stage (Vite + TypeScript + Shadcn UI)
-FROM node:18-alpine AS ui-builder
+FROM node:24-alpine AS ui-builder
 
 WORKDIR /app
 
@@ -16,7 +16,7 @@ COPY ui/ ./
 RUN npm run build
 
 # Build Go stage - using Debian for glibc compatibility with go-sqlite3
-FROM golang:1.24-bookworm AS go-builder
+FROM golang:1.27-bookworm AS go-builder
 
 # Install build dependencies for Go with CGO and static linking
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -43,7 +43,7 @@ RUN go mod tidy && \
     go build -ldflags="-s -w -extldflags '-static'" -o middleware-manager .
 
 # Final stage - minimal runtime image
-FROM alpine:3.18
+FROM alpine:3.25
 
 # Install runtime dependencies
 RUN apk add --no-cache ca-certificates sqlite curl tzdata
